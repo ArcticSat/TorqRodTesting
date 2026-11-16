@@ -1,0 +1,4 @@
+../Core/Src/vnh5019.c:8:6:VNH5019_Init	6
+../Core/Src/vnh5019.c:27:6:VNH5019_SetSpeed	10
+../Core/Src/vnh5019.c:60:6:VNH5019_HardBrake	6
+../Core/Src/vnh5019.c:70:7:VNH5019_ReadCurrent	2

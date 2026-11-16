@@ -1,0 +1,7 @@
+../Core/Src/tb9051ftg.c:7:6:TB9051FTG_Init	16	static
+../Core/Src/tb9051ftg.c:35:6:TB9051FTG_SetPolarity	16	static
+../Core/Src/tb9051ftg.c:64:6:TB9051FTG_SetDutyCycle	24	static
+../Core/Src/tb9051ftg.c:78:6:TB9051FTG_Enable	24	static
+../Core/Src/tb9051ftg.c:89:6:TB9051FTG_Disable	16	static
+../Core/Src/tb9051ftg.c:99:7:TB9051FTG_ReadCurrent	32	static
+../Core/Src/tb9051ftg.c:118:6:TB9051FTG_CheckFault	16	static
