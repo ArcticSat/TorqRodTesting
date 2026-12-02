@@ -26,7 +26,8 @@
 #include "vnh5019.h"
 #include "encoder.h"
 #include "tb9051ftg.h"
-#include "mmc5983.h"
+//#include "mmc5983.h"
+#include "mmc5983_spi.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -50,7 +51,7 @@
 /* Private variables ---------------------------------------------------------*/
 ADC_HandleTypeDef hadc1;
 
-I2C_HandleTypeDef hi2c1;
+SPI_HandleTypeDef hspi1;
 
 TIM_HandleTypeDef htim1;
 TIM_HandleTypeDef htim2;
@@ -65,10 +66,10 @@ UART_HandleTypeDef huart2;
 void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
 static void MX_ADC1_Init(void);
-static void MX_I2C1_Init(void);
 static void MX_USART2_UART_Init(void);
 static void MX_TIM1_Init(void);
 static void MX_TIM2_Init(void);
+static void MX_SPI1_Init(void);
 /* USER CODE BEGIN PFP */
 
 /* USER CODE END PFP */
@@ -119,10 +120,10 @@ int main(void)
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
   MX_ADC1_Init();
-  MX_I2C1_Init();
   MX_USART2_UART_Init();
   MX_TIM1_Init();
   MX_TIM2_Init();
+  MX_SPI1_Init();
   /* USER CODE BEGIN 2 */
 
   // Configure the VNH5019 struct
@@ -158,40 +159,56 @@ int main(void)
   //  ----------------------------------------------------------------------------------
 
   // Initialize the magnetometer struct
-  mag_sensor.I2Chandler = &hi2c1;
-  mag_sensor.I2C_Address = MMC5983_I2C_ADDR_DEFAULT;  // 0x30 << 1
+//  mag_sensor.I2Chandler = &hi2c1;
+//  mag_sensor.I2C_Address = MMC_DEVICE_ID;  // 0x30 << 1
+  MMC5983_HW_InitTypeDef mag = {
+      .SPIhandler  = &hspi1,
+      .CS_GPIOport = GPIOA,
+      .CS_GPIOpin  = GPIO_PIN_4,
+      .SPI_Timeout = MMC_Timeout,
+  };
 
   HAL_Delay(20);   /* let the sensor finish power-on */
-
-  HAL_StatusTypeDef hs = HAL_I2C_IsDeviceReady(&hi2c1, MMC5983_I2C_ADDR_DEFAULT, 5, 100);
-  printf("Ready=%d Err=0x%08lX State=%d\r\n", hs, hi2c1.ErrorCode, HAL_I2C_GetState(&hi2c1));
-
-  uint8_t id = 0;
-  hs = HAL_I2C_Mem_Read(&hi2c1, MMC5983_I2C_ADDR_DEFAULT, MMC_ID_REG,
-                        I2C_MEMADD_SIZE_8BIT, &id, 1, 100);
-  printf("Read=%d ID=0x%02X Err=0x%08lX\r\n", hs, id, hi2c1.ErrorCode);
-
-  /* bus scan */
-  for (uint8_t a = 1; a < 128; a++){
-      if (HAL_I2C_IsDeviceReady(&hi2c1, a << 1, 2, 10) == HAL_OK)
-          printf("ACK at 0x%02X\r\n", a);
-  }
-
-  // Verify device ID
-  if (MMC5983_ID_Verify(&mag_sensor) != MMC_NO_ERROR) {
-      // Error: Device not found or wrong ID
-	  printf("Mag not found. check I2C address. \n");
+  if (MMC5983_Init(&mag, MMC_BW_0100, MMC_ODR_0100) != MMC_NO_ERROR) {
+      printf("Mag init failed. idk man.\n");
 	  Error_Handler();
-  }else{
-	  printf("Mag ID verified.\n");
+  }
+//  uint8_t buf[6];
+  while(1){
+
+//	  HAL_I2C_Mem_Read(&hi2c1, (MMC_DEVICE_ID << 1), MMC_STATUS, 1, buf, 6, HAL_MAX_DELAY);
   }
 
-  // Configure the sensor
-  MMC5983_SW_Reset(&mag_sensor);
-  MMC5983_Set_Bandwidth(&mag_sensor, MMC_BW_0100 | 0x00); // 8x oversampling
-  MMC5983_Enable_Auto_Set_Reset(&mag_sensor);
-  MMC5983_Set_Output_DataRate(&mag_sensor, MMC_ODR_0100);  // 100 Hz
-  MMC5983_Set_Continuous_Measurement(&mag_sensor);
+//  HAL_StatusTypeDef hs = HAL_I2C_IsDeviceReady(&hi2c1, MMC5983_I2C_ADDR_DEFAULT, 5, 100);
+//  printf("Ready=%d Err=0x%08lX State=%d\r\n", hs, hi2c1.ErrorCode, HAL_I2C_GetState(&hi2c1));
+//
+//  uint8_t id = 0;
+//  hs = HAL_I2C_Mem_Read(&hi2c1, MMC5983_I2C_ADDR_DEFAULT, MMC_ID_REG,
+//                        I2C_MEMADD_SIZE_8BIT, &id, 1, 100);
+//  printf("Read=%d ID=0x%02X Err=0x%08lX\r\n", hs, id, hi2c1.ErrorCode);
+//
+//  /* bus scan */
+//  for (uint8_t a = 1; a < 128; a++){
+//      if (HAL_I2C_IsDeviceReady(&hi2c1, a << 1, 2, 10) == HAL_OK)
+//          printf("ACK at 0x%02X\r\n", a);
+//  }
+//
+//  // Verify device ID
+//  if (MMC5983_ID_Verify(&mag_sensor) != MMC_NO_ERROR) {
+//      // Error: Device not found or wrong ID
+//	  printf("Mag not found. check I2C address. \n");
+////	  Error_Handler();
+//  }else{
+//	  printf("Mag ID verified.\n");
+//  }
+//
+//  // Configure the sensor
+//  MMC5983_SW_Reset(&mag_sensor);
+//  HAL_Delay(20);
+//  MMC5983_Set_Bandwidth(&mag_sensor, MMC_BW_0100 | 0x00); // 8x oversampling
+//  MMC5983_Enable_Auto_Set_Reset(&mag_sensor);
+//  MMC5983_Set_Output_DataRate(&mag_sensor, MMC_ODR_0100);  // 100 Hz
+//  MMC5983_Set_Continuous_Measurement(&mag_sensor);
   // --------------------------------------------------------------------------------------------
 
   // Initialize motor driver (Starts PWM and enables the TIM1 MOE bit!)
@@ -220,16 +237,16 @@ int main(void)
   /* USER CODE BEGIN WHILE */
 
   // Debugging Magnetometer
-  while(1){
-	  MMC5983_Data_Read(&mag_sensor, &mag_data);
-
-	  // Convert to Gauss (adjust sensitivity based on your range setting)
-	  float Bx = mag_data.axes.DX / 16384.0f;
-	  float By = mag_data.axes.DY / 16384.0f;
-	  float Bz = mag_data.axes.DZ / 16384.0f;
-
-	  printf("X: %f, Y: %f, Z: %f \n", Bx, By, Bz);
-  }
+//  while(1){
+//	  MMC5983_Data_Read(&mag_sensor, &mag_data);
+//
+//	  // Convert to Gauss (adjust sensitivity based on your range setting)
+//	  float Bx = mag_data.axes.DX / 16384.0f;
+//	  float By = mag_data.axes.DY / 16384.0f;
+//	  float Bz = mag_data.axes.DZ / 16384.0f;
+//
+//	  printf("X: %f, Y: %f, Z: %f \n", Bx, By, Bz);
+//  }
 
   while (1) {
 //	  float angle = angle_0; // Starting angle
@@ -371,10 +388,8 @@ void SystemClock_Config(void)
   {
     Error_Handler();
   }
-  PeriphClkInit.PeriphClockSelection = RCC_PERIPHCLK_I2C1|RCC_PERIPHCLK_TIM1
-                              |RCC_PERIPHCLK_ADC12;
+  PeriphClkInit.PeriphClockSelection = RCC_PERIPHCLK_TIM1|RCC_PERIPHCLK_ADC12;
   PeriphClkInit.Adc12ClockSelection = RCC_ADC12PLLCLK_DIV1;
-  PeriphClkInit.I2c1ClockSelection = RCC_I2C1CLKSOURCE_HSI;
   PeriphClkInit.Tim1ClockSelection = RCC_TIM1CLK_HCLK;
   if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInit) != HAL_OK)
   {
@@ -449,50 +464,42 @@ static void MX_ADC1_Init(void)
 }
 
 /**
-  * @brief I2C1 Initialization Function
+  * @brief SPI1 Initialization Function
   * @param None
   * @retval None
   */
-static void MX_I2C1_Init(void)
+static void MX_SPI1_Init(void)
 {
 
-  /* USER CODE BEGIN I2C1_Init 0 */
+  /* USER CODE BEGIN SPI1_Init 0 */
 
-  /* USER CODE END I2C1_Init 0 */
+  /* USER CODE END SPI1_Init 0 */
 
-  /* USER CODE BEGIN I2C1_Init 1 */
+  /* USER CODE BEGIN SPI1_Init 1 */
 
-  /* USER CODE END I2C1_Init 1 */
-  hi2c1.Instance = I2C1;
-  hi2c1.Init.Timing = 0x00201D2B;
-  hi2c1.Init.OwnAddress1 = 0;
-  hi2c1.Init.AddressingMode = I2C_ADDRESSINGMODE_7BIT;
-  hi2c1.Init.DualAddressMode = I2C_DUALADDRESS_DISABLE;
-  hi2c1.Init.OwnAddress2 = 0;
-  hi2c1.Init.OwnAddress2Masks = I2C_OA2_NOMASK;
-  hi2c1.Init.GeneralCallMode = I2C_GENERALCALL_DISABLE;
-  hi2c1.Init.NoStretchMode = I2C_NOSTRETCH_DISABLE;
-  if (HAL_I2C_Init(&hi2c1) != HAL_OK)
+  /* USER CODE END SPI1_Init 1 */
+  /* SPI1 parameter configuration*/
+  hspi1.Instance = SPI1;
+  hspi1.Init.Mode = SPI_MODE_MASTER;
+  hspi1.Init.Direction = SPI_DIRECTION_2LINES;
+  hspi1.Init.DataSize = SPI_DATASIZE_8BIT;
+  hspi1.Init.CLKPolarity = SPI_POLARITY_LOW;
+  hspi1.Init.CLKPhase = SPI_PHASE_1EDGE;
+  hspi1.Init.NSS = SPI_NSS_HARD_OUTPUT;
+  hspi1.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_2;
+  hspi1.Init.FirstBit = SPI_FIRSTBIT_MSB;
+  hspi1.Init.TIMode = SPI_TIMODE_DISABLE;
+  hspi1.Init.CRCCalculation = SPI_CRCCALCULATION_DISABLE;
+  hspi1.Init.CRCPolynomial = 7;
+  hspi1.Init.CRCLength = SPI_CRC_LENGTH_DATASIZE;
+  hspi1.Init.NSSPMode = SPI_NSS_PULSE_ENABLE;
+  if (HAL_SPI_Init(&hspi1) != HAL_OK)
   {
     Error_Handler();
   }
+  /* USER CODE BEGIN SPI1_Init 2 */
 
-  /** Configure Analogue filter
-  */
-  if (HAL_I2CEx_ConfigAnalogFilter(&hi2c1, I2C_ANALOGFILTER_ENABLE) != HAL_OK)
-  {
-    Error_Handler();
-  }
-
-  /** Configure Digital filter
-  */
-  if (HAL_I2CEx_ConfigDigitalFilter(&hi2c1, 0) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  /* USER CODE BEGIN I2C1_Init 2 */
-
-  /* USER CODE END I2C1_Init 2 */
+  /* USER CODE END SPI1_Init 2 */
 
 }
 
