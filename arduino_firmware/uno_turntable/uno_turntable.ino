@@ -32,6 +32,7 @@ static TB9051FTGMotorCarrier driver{pwm1Pin, pwm2Pin, ocmPin};
 // Instantiate MMC5983
 SFE_MMC5983MA myMag;
 
+// % duty cycle of PWM 
 float throttlePercent = 10.0f;
 int buttonState = 0;
 
@@ -39,6 +40,7 @@ void setup()
 {
     // initialize the pushbutton pin as an input:
     pinMode(buttonPin, INPUT);
+    // init LED pin as output:
     pinMode(LEDpin, OUTPUT);
 
     // init serial
@@ -56,44 +58,39 @@ void setup()
             ;
     }
     myMag.softReset();
-    Serial.println("MMC5983MA connected");
 
     // enable torq rod driver
     driver.enable();
-    Serial.println("Driver enabled.");
 
-
-    // take temp
-    // int celsius = myMag.getTemperature();
-    // float fahrenheit = (celsius * 9.0f / 5.0f) + 32.0f;
-
-    // Serial.print("Die temperature: ");
-    // Serial.print(fahrenheit, 0);
-    // Serial.println("°F.");
 }
 
 void loop()
 {
-    int polarity = 1;
+    int polarity = -1;
+    int deMag_freq = 20;
     // read the state of the pushbutton value:
     buttonState = digitalRead(buttonPin);
+    // do a current sweep, both polarities
     if (buttonState == 1){
-        Serial.println("polarity, duty_cycle, mag_X, mag_Y, mag_Z, full_field, current, bg_std_X, bg_std_Y, bg_std_Z");
+        digitalWrite(LEDpin,HIGH);
+        // .csv header
+        Serial.println("polarity, duty_cycle, mag_X, mag_Y, mag_Z, full_field, current, bg_scaledX, bg_scaledY, bg_scaledZ");
+        deMagnetize(deMag_freq);
+
         for (int reading=0; reading<10; reading++){
-            digitalWrite(LEDpin,HIGH);
             takeMeasurement(polarity);
             throttlePercent += 10.0f;
-            delay(1000);
         }
-        // let rod discharge
+
+        // let rod fully discharge
+        delay(1000);
+        deMagnetize(deMag_freq);
         throttlePercent = 10.0f;
-        polarity = -1;
-        delay(2000);
+        polarity = 1;
+        
         for (int reading=0; reading<10; reading++){
-            digitalWrite(LEDpin,HIGH);
             takeMeasurement(polarity);
             throttlePercent += 10.0f;
-            delay(1000);
         }
         throttlePercent = 10.0f;
         
@@ -104,38 +101,26 @@ void loop()
 
 
 void takeMeasurement(int polarity){
-    int numReadings = 50; // # of readings to take
+    // # of readings to take
+    int numReadings = 50;
     // background readings
-    uint32_t backgroundX[numReadings];
-    uint32_t backgroundY[numReadings];
-    uint32_t backgroundZ[numReadings];
-    double bg_avgX = 0;
-    double bg_avgY = 0;
-    double bg_avgZ = 0;
+    uint32_t backgroundX[numReadings], backgroundY[numReadings], backgroundZ[numReadings];
+    // background average
+    double bg_avgX = 0, bg_avgY = 0, bg_avgZ = 0;
+    // sum of squares
     double Bx_bg_sq_sum = 0, By_bg_sq_sum = 0, Bz_bg_sq_sum = 0;
-    double bg_scaledX = 0;
-    double bg_scaledY = 0;
-    double bg_scaledZ = 0;
-    float bg_scaledX1 = 0.0;
-    float bg_scaledY1 = 0.0;
-    float bg_scaledZ1 = 0.0;
+    // scaled background meas
+    double bg_scaledX = 0, bg_scaledY = 0, bg_scaledZ = 0;
+    float bg_scaledX1 = 0.0, bg_scaledY1 = 0.0, bg_scaledZ1 = 0.0;
     float bg_fullField = 0.0;
     // measurements readings
-    uint32_t currentX[numReadings];
-    uint32_t currentY[numReadings];
-    uint32_t currentZ[numReadings];
-    double avgX = 0;
-    double avgY = 0;
-    double avgZ = 0;
-    double scaledX = 0;
-    double scaledY = 0;
-    double scaledZ = 0;
+    uint32_t currentX[numReadings], currentY[numReadings], currentZ[numReadings];
+    double avgX = 0, avgY = 0, avgZ = 0;
+    double scaledX = 0, scaledY = 0, scaledZ = 0;
     float fullField = 0.0;
     // outputs
-    double outX = 0;
-    double outY = 0;
-    double outZ = 0;
-    float outFullField = 0;
+    double outX = 0, outY = 0, outZ = 0;
+    float outFullField = 0.0f;
     float rodCurrents = 0.0f;
     float avgCurrent = 0.0f;
 
@@ -174,16 +159,17 @@ void takeMeasurement(int polarity){
     bg_fullField = sqrt(pow(bg_scaledX,2) + pow(bg_scaledY,2) + pow(bg_scaledZ,2));
 
     // turn on torq rod
-    // driver.setOutput(throttlePercent);
     if(polarity == -1){
         pwm2.pulse_perc(throttlePercent);
     }else{
         pwm1.pulse_perc(throttlePercent);
     }
-    // get your hand out the way & charge torq rod
-    delay(4000);
+    // charge torque rod
+    delay(2000);
     
     // take readings
+    myMag.performResetOperation();
+    myMag.performSetOperation();
     for (int i=0; i<numReadings; i++) {
         rodCurrents += driver.getCurrent();
         myMag.getMeasurementXYZ(&currentX[i], &currentY[i], &currentZ[i]);
@@ -215,9 +201,10 @@ void takeMeasurement(int polarity){
     fullField = sqrt(pow(scaledX,2) + pow(scaledY,2) + pow(scaledZ,2));
 
     // turn off rod
-    // driver.setOutput(0.0);
     pwm1.pulse_perc(0.0f);
     pwm2.pulse_perc(0.0f);
+    // allow discharge
+    delay(4000);
 
     outX = scaledX - bg_scaledX;
     outY = scaledY - bg_scaledY;
@@ -238,10 +225,32 @@ void takeMeasurement(int polarity){
     Serial.print(", ");
     Serial.print(avgCurrent,3);
     Serial.print(", ");
-    Serial.print(Bx_bg_std,3);
+    Serial.print(bg_scaledX,3);
     Serial.print(", ");
-    Serial.print(By_bg_std,3);
+    Serial.print(bg_scaledY,3);
     Serial.print(", ");
-    Serial.print(Bz_bg_std,3);
+    Serial.print(bg_scaledZ,3);
     Serial.println();
+}
+
+
+
+void deMagnetize(int freq_hz){
+    throttlePercent = 100.0f;
+    float period = 1.0f / freq_hz;
+    float half_per = period / 2.0f * 1000.0f;
+
+    while(throttlePercent > 0.0f){
+        // Pos half cycle
+        pwm1.pulse_perc(throttlePercent);
+        delay(250);
+        pwm1.pulse_perc(0.0f);
+
+        pwm2.pulse_perc(throttlePercent);
+        delay(250);
+        pwm2.pulse_perc(0.0f);
+        throttlePercent -= 10.0f;
+    }
+    // allow discharge
+    delay(2000);
 }

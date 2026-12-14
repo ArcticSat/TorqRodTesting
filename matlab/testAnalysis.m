@@ -3,9 +3,9 @@ clear
 close all
 
 %% Import and format CSV
-% save file as Date_orientation_distance
-% ex: Nov23_perp_20cm or Nov23_para_30cm
-filename = 'Dec1_para_30cm_revPol';
+% save file as Date_orientation_distance_UMS
+% ex: Nov23_perp_20cm_01 or Nov23_para_30cm_02
+filename = 'Dec11_perp_30cm_05_2';
 results = readtable(filename, TextType='string');
 
 posTable = results(results.polarity == 1,:);
@@ -35,7 +35,7 @@ else
     m = 0;
     fprintf('error. could not determine orientation.\n');
 end
-
+duty = posTable.duty_cycle;
 B_pos = posTable.full_field.*1e-3;
 I_pos = posTable.current;
 B_neg = negTable.full_field.*1e-3;
@@ -50,8 +50,8 @@ m_neg_lin = m_neg_meas./I_neg;
 %% Plots
 
 figure();
-plot(I_pos,m_pos_meas,'*',I_neg,m_neg_meas,'*');
-xlabel('current (mA)');
+plot(duty,m_pos_meas,'*',duty,m_neg_meas,'*');
+xlabel('duty cycle (%)');
 ylabel('measured dipole (Am^2)');
 title("Measured Dipole @"+ r + " m");
 legend('positive','negative');
