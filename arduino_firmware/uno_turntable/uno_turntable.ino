@@ -59,6 +59,13 @@ void setup()
     }
     myMag.softReset();
 
+    if (!myMag.isXChannelEnabled()){
+        myMag.enableXChannel();
+    }
+
+    if (!myMag.areYZChannelsEnabled()){
+        myMag.enableYZChannels();
+    }
     // enable torq rod driver
     driver.enable();
 
@@ -66,7 +73,7 @@ void setup()
 
 void loop()
 {
-    int polarity = -1;
+    int polarity = 1;
     int deMag_freq = 20;
     // read the state of the pushbutton value:
     buttonState = digitalRead(buttonPin);
@@ -76,7 +83,8 @@ void loop()
         // .csv header
         Serial.println("polarity, duty_cycle, mag_X, mag_Y, mag_Z, full_field, current, bg_scaledX, bg_scaledY, bg_scaledZ");
         deMagnetize(deMag_freq);
-
+        throttlePercent = 10.0f;
+        
         for (int reading=0; reading<10; reading++){
             takeMeasurement(polarity);
             throttlePercent += 10.0f;
@@ -86,7 +94,7 @@ void loop()
         delay(1000);
         deMagnetize(deMag_freq);
         throttlePercent = 10.0f;
-        polarity = 1;
+        polarity = -1;
         
         for (int reading=0; reading<10; reading++){
             takeMeasurement(polarity);
